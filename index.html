@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>无畏契约 · 练枪训练场</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- 3D 渲染 -->
+  <canvas id="game"></canvas>
+  <!-- 准星 -->
+  <canvas id="crosshair"></canvas>
+  <!-- 飘字 -->
+  <div id="overlay"></div>
+
+  <!-- ================= 游戏内 HUD ================= -->
+  <div id="hud">
+    <div class="hud-tl">
+      <div class="hud-weapon-row">
+        <span id="hud-weapon">狂徒 Vandal</span>
+        <span id="hud-category" class="badge">步枪</span>
+      </div>
+      <div class="hud-ammo">
+        <span id="hud-ammo">25</span><span class="slash">/</span><span id="hud-reserve">75</span>
+      </div>
+    </div>
+
+    <div class="hud-tc">
+      <div id="hud-mode-name" class="hud-mode-title">🎯 固定靶打靶</div>
+      <div id="hud-mode-info"></div>
+    </div>
+
+    <div class="hud-tr">
+      <div class="stat-grid">
+        <div class="stat"><span class="k">命中率</span><span id="hud-acc" class="v">0%</span></div>
+        <div class="stat"><span class="k">爆头率</span><span id="hud-hsrate" class="v">0%</span></div>
+        <div class="stat"><span class="k">射击</span><span id="hud-shots" class="v">0</span></div>
+        <div class="stat"><span class="k">命中</span><span id="hud-hits" class="v">0</span></div>
+        <div class="stat"><span class="k">爆头</span><span id="hud-head" class="v">0</span></div>
+        <div class="stat"><span class="k">击杀</span><span id="hud-kills" class="v">0</span></div>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <span><kbd>WASD</kbd> 移动</span>
+      <span><kbd>Shift</kbd> 静步</span>
+      <span><kbd>Ctrl</kbd> 蹲下</span>
+      <span><kbd>空格</kbd> 跳</span>
+      <span><kbd>R</kbd> 换弹</span>
+      <span><kbd>1-9</kbd> 切枪</span>
+      <span><kbd>右键</kbd> 开镜</span>
+      <span><kbd>Esc</kbd> 暂停</span>
+    </div>
+  </div>
+
+  <!-- ================= 主菜单 ================= -->
+  <div id="menu" class="panel-bg">
+    <div class="menu-inner">
+      <header class="menu-head">
+        <h1>无畏契约<span class="accent">练枪训练场</span></h1>
+        <p class="subtitle">还原 Vandal / Phantom 等全武器后坐力、射速、移速与爆头判定手感</p>
+      </header>
+
+      <section class="menu-section">
+        <h2>选择练枪模式</h2>
+        <div class="mode-grid">
+          <button class="mode-btn active" data-mode="practice">
+            <span class="m-icon">🎯</span><span class="m-name">固定靶打靶</span>
+            <span class="m-desc">定位 / 爆头 / 连发精度</span>
+          </button>
+          <button class="mode-btn" data-mode="tracking">
+            <span class="m-icon">🔁</span><span class="m-name">移动靶跟踪</span>
+            <span class="m-desc">平滑瞄准 / 跟枪</span>
+          </button>
+          <button class="mode-btn" data-mode="reaction">
+            <span class="m-icon">⚡</span><span class="m-name">反应训练</span>
+            <span class="m-desc">反应速度 / 甩枪</span>
+          </button>
+          <button class="mode-btn" data-mode="recoil">
+            <span class="m-icon">📐</span><span class="m-name">后坐力压枪</span>
+            <span class="m-desc">弹道观察 / 压枪控制</span>
+          </button>
+        </div>
+        <p id="mode-desc" class="mode-desc">一排假人，练习定位、爆头与连发精度</p>
+      </section>
+
+      <section class="menu-section">
+        <h2>选择武器 <span class="hint">（无畏契约全部 17 把）</span></h2>
+        <div id="weapon-list" class="weapon-list"></div>
+        <div class="weapon-info" id="weapon-info">
+          <div><span id="w-info-name">狂徒 Vandal</span> <span id="w-info-cat" class="badge">步枪</span></div>
+          <div class="wi-line" id="w-info-dmg">爆头 160 · 身体 40 · 腿 34</div>
+          <div class="wi-line" id="w-info-rate">射速 9.75 发/秒 · 弹匣 25 · 移速 5.4 m/s</div>
+        </div>
+      </section>
+
+      <section class="menu-section">
+        <h2>灵敏度设置</h2>
+        <div class="setting-row">
+          <label>灵敏度 <span class="hint">（cm / 360°）</span></label>
+          <input type="range" id="sens-slider" min="5" max="100" step="0.5">
+          <span id="sens-val" class="setting-val">30 cm/360°</span>
+        </div>
+        <div class="setting-row calc-row">
+          <label>一键匹配游戏灵敏度</label>
+          <div class="calc-box">
+            <input type="number" id="calc-sens" placeholder="游戏内灵敏度" step="0.01" min="0.01" value="0.3">
+            <span class="mul">×</span>
+            <input type="number" id="calc-dpi" placeholder="鼠标 DPI" step="50" min="50" value="800">
+            <button id="calc-apply" class="mini-btn">应用换算</button>
+          </div>
+          <div id="calc-result" class="calc-result"></div>
+        </div>
+      </section>
+
+      <section class="menu-section">
+        <h2>高级设置</h2>
+        <div class="setting-row">
+          <label>视野 FOV</label>
+          <input type="range" id="fov-slider" min="80" max="120" step="1">
+          <span id="fov-val" class="setting-val">103°</span>
+        </div>
+        <div class="setting-row">
+          <label>音量</label>
+          <input type="range" id="vol-slider" min="0" max="1" step="0.05" value="0.6">
+        </div>
+        <div class="setting-row">
+          <label>显示弹道痕迹</label>
+          <input type="checkbox" id="opt-traj" checked>
+        </div>
+        <div class="setting-row">
+          <label>准星</label>
+          <div class="crosshair-opts">
+            <label class="ch-opt">颜色 <input type="color" id="ch-color" value="#00ff88"></label>
+            <label class="ch-opt">间距 <input type="range" id="ch-gap" min="1" max="20" step="1" value="8"></label>
+            <label class="ch-opt">长度 <input type="range" id="ch-size" min="2" max="16" step="1" value="8"></label>
+            <label class="ch-opt">粗细 <input type="range" id="ch-thick" min="1" max="6" step="1" value="3"></label>
+            <label class="ch-opt">中心点 <input type="checkbox" id="ch-dot" checked></label>
+            <label class="ch-opt">描边 <input type="checkbox" id="ch-outline" checked></label>
+          </div>
+        </div>
+      </section>
+
+      <div class="menu-foot">
+        <button id="btn-start" class="start-btn">开始训练</button>
+        <p class="footnote">说明：后坐力弹道为社区实测近似还原，用于练枪手感迁移；灵敏度换算公式 cm/360 = 5200 ÷ (游戏内灵敏度 × DPI)。首次进入请点击「开始训练」锁定鼠标。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 暂停菜单 ================= -->
+  <div id="pause" class="panel-bg">
+    <div class="pause-box">
+      <h2>已暂停</h2>
+      <button id="btn-resume" class="start-btn">继续训练</button>
+      <button id="btn-exit" class="ghost-btn">返回主菜单</button>
+      <p class="footnote">按 Esc 可随时暂停 · 鼠标锁定期间无法移动鼠标</p>
+    </div>
+  </div>
+
+  <script src="three.min.js"></script>
+  <script src="js/weapons.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/targets.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/modes.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
