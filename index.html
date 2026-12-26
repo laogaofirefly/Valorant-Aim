@@ -65,8 +65,12 @@
       <section class="menu-section">
         <h2>选择练枪模式</h2>
         <div class="mode-grid">
-          <button class="mode-btn active" data-mode="practice">
-            <span class="m-icon">🎯</span><span class="m-name">固定靶打靶</span>
+          <button class="mode-btn active" data-mode="gridshot">
+            <span class="m-icon">🎯</span><span class="m-name">快速打靶</span>
+            <span class="m-desc">网格定位 / 连击 / 甩枪</span>
+          </button>
+          <button class="mode-btn" data-mode="practice">
+            <span class="m-icon">🧍</span><span class="m-name">固定靶打靶</span>
             <span class="m-desc">定位 / 爆头 / 连发精度</span>
           </button>
           <button class="mode-btn" data-mode="tracking">
@@ -82,7 +86,13 @@
             <span class="m-desc">弹道观察 / 压枪控制</span>
           </button>
         </div>
-        <p id="mode-desc" class="mode-desc">一排假人，练习定位、爆头与连发精度</p>
+        <p id="mode-desc" class="mode-desc">网格靶快速定位，连击加分，练甩枪与反应</p>
+      </section>
+
+      <section class="menu-section">
+        <h2>训练记录 <span class="hint">（本地保存）</span></h2>
+        <div id="history-list" class="history-list"></div>
+        <button id="hist-clear" class="mini-btn ghost">清空记录</button>
       </section>
 
       <section class="menu-section">
@@ -159,12 +169,37 @@
     </div>
   </div>
 
+  <!-- ================= 成绩总结 ================= -->
+  <div id="summary" class="panel-bg">
+    <div class="summary-box">
+      <h2 id="sum-mode" class="sum-mode">🎯 快速打靶</h2>
+      <div class="sum-score-row">
+        <span class="sum-score-label">得分</span>
+        <span id="sum-score" class="sum-score">0</span>
+      </div>
+      <div id="sum-record" class="sum-record">🎉 新纪录！</div>
+      <div class="sum-stats">
+        <div class="sum-stat"><span class="k">击杀</span><span id="sum-kills" class="v">0</span></div>
+        <div class="sum-stat"><span class="k">最佳连击</span><span id="sum-combo" class="v">0</span></div>
+        <div class="sum-stat"><span class="k">命中率</span><span id="sum-acc" class="v">0%</span></div>
+        <div class="sum-stat" id="sum-hs-wrap"><span class="k">爆头率</span><span id="sum-hs" class="v">0%</span></div>
+      </div>
+      <div id="sum-best" class="sum-best"></div>
+      <canvas id="trend-chart" width="560" height="180"></canvas>
+      <div class="sum-btns">
+        <button id="btn-again" class="start-btn">再来一次</button>
+        <button id="btn-summary-menu" class="ghost-btn">返回主菜单</button>
+      </div>
+    </div>
+  </div>
+
   <script src="three.min.js"></script>
   <script src="js/weapons.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/targets.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/modes.js"></script>
+  <script src="js/history.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/main.js"></script>
 </body>

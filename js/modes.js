@@ -1,5 +1,5 @@
 /* ============================================================
- * 四种练枪模式：固定靶打靶 / 移动靶跟踪 / 反应训练 / 后坐力压枪
+ * 练枪模式：固定靶打靶 / Gridshot 快速打靶 / 移动靶跟踪 / 反应训练 / 后坐力压枪
  * ============================================================ */
 
 class Mode {
@@ -11,14 +11,16 @@ class Mode {
   reset() {}
   getHUD() { return ''; }
   _dist() { return this.engine.settings.targetDistance; }
+  /* 模式结束：通知引擎（保存成绩 + 显示总结） */
+  _finish(result) { this.engine._emit('modeEnd', Object.assign({ mode: this.id }, result)); }
 }
 
 /* ================= 固定靶打靶 ================= */
 class PracticeMode extends Mode {
-  constructor(engine) { super(engine); this.roundTime = 60; this.remaining = 60; this.kills = 0; }
+  constructor(engine) { super(engine); this.id = 'practice'; this.roundTime = 60; this.remaining = 60; this.kills = 0; this.score = 0; this.combo = 0; this.maxCombo = 0; this.finished = false; }
   start() {
     super.start();
-    this.kills = 0;
+    this.kills = 0; this.score = 0; this.combo = 0; this.maxCombo = 0; this.finished = false;
     this.remaining = this.roundTime;
     this.engine.clearTargets();
     this._spawnRow();
@@ -34,7 +36,11 @@ class PracticeMode extends Mode {
   update(dt) {
     super.update(dt);
     this.remaining -= dt;
-    if (this.remaining <= 0) this.remaining = 0;
+    if (this.remaining <= 0) {
+      this.remaining = 0;
+      if (!this.finished) this._endRound();
+      return;
+    }
     // 补位：被击杀的假人 0.9s 后原地重生（反向遍历避免改数组问题）
     const toRespawn = [];
     for (let i = this.engine.targets.length - 1; i >= 0; i--) {
@@ -54,12 +60,119 @@ class PracticeMode extends Mode {
     });
   }
   onShot(data) {
-    if (data.hit && data.hit.killed) this.kills++;
+    if (data.hit && data.hit.killed) {
+      this.kills++;
+      this.combo++;
+      this.maxCombo = Math.max(this.maxCombo, this.combo);
+      this.score += (data.hit.isHeadshot ? 150 : 100) + (this.combo - 1) * 10;
+    } else if (!data.hit) {
+      this.combo = 0;
+    }
+  }
+  _endRound() {
+    this.finished = true;
+    const s = this.engine.stats;
+    this._finish({
+      score: this.score,
+      kills: this.kills,
+      combo: this.maxCombo,
+      acc: s.shots > 0 ? Math.round(s.hits / s.shots * 100) : 0,
+      hs: s.shots > 0 ? Math.round(s.headshots / s.shots * 100) : 0,
+    });
   }
   getHUD() {
     return `<div class="mode-stat">⏱ 剩余 <b>${Math.ceil(this.remaining)}</b>s</div>
             <div class="mode-stat">击杀 <b>${this.kills}</b></div>
-            <div class="mode-hint">爆头伤害最高 · 站桩命中率更高 · 移动会大幅降低精度</div>`;
+            <div class="mode-stat">分数 <b>${this.score}</b></div>
+            <div class="mode-stat">连击 <b>${this.combo}</b></div>
+            <div class="mode-hint">爆头 +150 · 击杀 +100 · 连击加成 · 空枪断连击</div>`;
+  }
+}
+
+/* ================= Gridshot 快速打靶 ================= */
+class GridshotMode extends Mode {
+  constructor(engine) { super(engine); this.id = 'gridshot'; this.roundTime = 60; this.remaining = 60; this.score = 0; this.combo = 0; this.maxCombo = 0; this.kills = 0; this.finished = false; }
+  start() {
+    super.start();
+    this.score = 0; this.combo = 0; this.maxCombo = 0; this.kills = 0; this.finished = false;
+    this.remaining = this.roundTime;
+    this.engine.clearTargets();
+    this.engine.clearBulletHoles();
+    this._buildGrid();
+  }
+  _buildGrid() {
+    const d = this._dist();
+    const cols = 5, rows = 4;
+    const spacingX = 2.6, spacingY = 1.85;
+    const startX = -(cols - 1) / 2 * spacingX;
+    const startY = 1.0;
+    this.slots = [];
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        this.slots.push({
+          pos: new THREE.Vector3(startX + c * spacingX, startY + r * spacingY, -d),
+          target: null,
+        });
+      }
+    }
+    // 随机激活 15 个（留 5 个空位用于重生）
+    this._activateRandom(15);
+  }
+  _activateRandom(n) {
+    const empty = this.slots.filter(s => !s.target);
+    for (let i = 0; i < n && empty.length > 0; i++) {
+      const idx = Math.floor(Math.random() * empty.length);
+      const slot = empty.splice(idx, 1)[0];
+      const t = new OrbTarget(this.engine, { radius: 0.26, color: 0x44dd66, position: slot.pos.clone() });
+      slot.target = t;
+      this.engine.addTarget(t);
+    }
+  }
+  _emptySlots() { return this.slots.filter(s => !s.target); }
+  update(dt) {
+    super.update(dt);
+    this.remaining -= dt;
+    if (this.remaining <= 0) {
+      this.remaining = 0;
+      if (!this.finished) this._endRound();
+    }
+  }
+  onShot(data) {
+    if (data.hit && data.hit.killed) {
+      this.kills++;
+      this.combo++;
+      this.maxCombo = Math.max(this.maxCombo, this.combo);
+      this.score += 100 + (this.combo - 1) * 10;
+      // 命中靶子重生到随机空位
+      const t = data.hit.target;
+      const slot = this.slots.find(s => s.target === t);
+      if (slot) slot.target = null;
+      const empty = this._emptySlots();
+      if (empty.length) {
+        const ns = empty[Math.floor(Math.random() * empty.length)];
+        t.respawn(ns.pos);
+        ns.target = t;
+      }
+    } else if (!data.hit) {
+      this.combo = 0;
+    }
+  }
+  _endRound() {
+    this.finished = true;
+    const s = this.engine.stats;
+    this._finish({
+      score: this.score,
+      kills: this.kills,
+      combo: this.maxCombo,
+      acc: s.shots > 0 ? Math.round(this.kills / s.shots * 100) : 0,
+    });
+  }
+  getHUD() {
+    return `<div class="mode-stat">⏱ 剩余 <b>${Math.ceil(this.remaining)}</b>s</div>
+            <div class="mode-stat">分数 <b>${this.score}</b></div>
+            <div class="mode-stat">连击 <b>${this.combo}</b></div>
+            <div class="mode-stat">击杀 <b>${this.kills}</b></div>
+            <div class="mode-hint">打中即刷新生位 · 连击越高单靶分越高 · 空枪断连击</div>`;
   }
 }
 
@@ -205,7 +318,8 @@ class RecoilMode extends Mode {
 
 /* ================= 模式注册 ================= */
 const MODES = {
-  practice: { name: '固定靶打靶', icon: '🎯', cls: PracticeMode, desc: '一排假人，练习定位、爆头与连发精度' },
+  gridshot: { name: '快速打靶', icon: '🎯', cls: GridshotMode, desc: '网格靶快速定位，连击加分，练甩枪与反应' },
+  practice: { name: '固定靶打靶', icon: '🧍', cls: PracticeMode, desc: '一排假人，练习定位、爆头与连发精度' },
   tracking: { name: '移动靶跟踪', icon: '🔁', cls: TrackingMode, desc: '移动靶练习平滑跟枪' },
   reaction: { name: '反应训练', icon: '⚡', cls: ReactionMode, desc: '靶子随机闪现，练习反应与甩枪' },
   recoil:   { name: '后坐力压枪', icon: '📐', cls: RecoilMode, desc: '观察弹道并练习压枪控制' },

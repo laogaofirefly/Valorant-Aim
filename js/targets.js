@@ -139,8 +139,9 @@ class OrbTarget {
     this.type = 'orb';
     this.radius = opts.radius || 0.28;
     this.flashTimer = 0;
+    this._baseColor = opts.color || 0xff5566;
 
-    const mat = new THREE.MeshStandardMaterial({ color: opts.color || 0xff5566, roughness: 0.4, emissive: 0x331111, emissiveIntensity: 0.4 });
+    const mat = new THREE.MeshStandardMaterial({ color: this._baseColor, roughness: 0.4, emissive: 0x331111, emissiveIntensity: 0.4 });
     this._mat = mat;
     const orb = new THREE.Mesh(new THREE.SphereGeometry(this.radius, 24, 24), mat);
     orb.userData = { target: this, part: 'body' };
@@ -163,10 +164,19 @@ class OrbTarget {
     return { point: hit.point, part: 'body', damage: 1, killed: true, isHeadshot: false, target: this };
   }
 
+  /* 供模式复用：在随机空位重生 */
+  respawn(position) {
+    this.alive = true;
+    this.flashTimer = 0;
+    this.group.scale.set(1, 1, 1);
+    this._mat.color.setHex(this._baseColor);
+    this.group.position.copy(position);
+  }
+
   update(dt) {
     if (this.flashTimer > 0) {
       this.flashTimer -= dt;
-      this._mat.color.setHex(this.flashTimer > 0 ? 0xffffff : 0xff5566);
+      this._mat.color.setHex(this.flashTimer > 0 ? 0xffffff : this._baseColor);
     }
     if (!this.alive) {
       this.group.scale.multiplyScalar(Math.max(0, 1 - dt * 6));
